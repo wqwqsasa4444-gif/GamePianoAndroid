@@ -32,12 +32,35 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Fix Java Kotlin version
+      - name: Force Java and Kotlin target 17
         run: |
           cd "$(head -n 1 project_path.txt)"
-          sed -i 's/VERSION_1_8/VERSION_17/g' app/build.gradle
-          echo "Checking Java compile settings:"
-          grep -A5 -B2 compileOptions app/build.gradle || true
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("app/build.gradle")
+          s = p.read_text()
+
+          block = """
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          """
+
+          if not re.search(r'android\\s*\\{', s):
+              raise SystemExit("android { block not found")
+
+          s = re.sub(r'(android\\s*\\{)', r'\\1' + block, s, count=1)
+          p.write_text(s)
+
+          print("Java and Kotlin targets set to 17")
+          print(s)
+          PY
 
       - name: Build APK
         run: |
